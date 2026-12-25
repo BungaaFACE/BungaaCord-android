@@ -10,7 +10,7 @@ if (fcmEnabled) {
 
 // Перед релизом поменяйте только эту версию, формат 0.0.1.
 // versionCode считается автоматически: 0.0.1 -> 1, 0.1.0 -> 100, 1.0.0 -> 10000.
-val appVersionName = "0.0.3"
+val appVersionName = "0.0.4"
 
 fun versionCodeFromName(versionName: String): Int {
     val parts = versionName.split('.')

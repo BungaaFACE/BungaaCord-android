@@ -77,16 +77,17 @@ $headers = @{
 
 $githubRepo = "BungaaFACE/BungaaCord-android"
 
-$releaseBody = @{
+$releaseJson = @{
     tag_name = $versionName
     name     = "BungaaCord Android $versionName"
     body     = "Мобильная версия $versionName"
     draft    = $false
     prerelease = $false
 } | ConvertTo-Json
+$releaseBody = [System.Text.Encoding]::UTF8.GetBytes($releaseJson)
 
 try {
-    $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$githubRepo/releases" -Headers $headers -Body $releaseBody -ContentType "application/json"
+    $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$githubRepo/releases" -Headers $headers -Body $releaseBody -ContentType "application/json; charset=utf-8"
 } catch {
     $status = $_.Exception.Response.StatusCode.value__
     if ($status -eq 422) {
