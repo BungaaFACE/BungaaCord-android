@@ -112,12 +112,12 @@ class AppUpdater(private val context: Context) {
 
     companion object {
         private const val RELEASES_URL =
-            "https://api.github.com/repos/BungaaFACE/BungaaCord/releases?per_page=50"
+            "https://api.github.com/repos/BungaaFACE/BungaaCord-android/releases?per_page=50"
 
         fun normalizeVersion(raw: String?): String? {
             val value = raw?.trim().orEmpty()
-            val match = Regex("""m\d+\.\d+\.\d+""", RegexOption.IGNORE_CASE).find(value) ?: return null
-            return match.value.lowercase()
+            val match = Regex("""v?\d+\.\d+\.\d+""", RegexOption.IGNORE_CASE).find(value) ?: return null
+            return match.value.lowercase().removePrefix("v")
         }
 
         fun compareVersions(left: String, right: String): Int {
@@ -132,7 +132,7 @@ class AppUpdater(private val context: Context) {
 
         private fun versionParts(version: String): List<Int> {
             val normalized = normalizeVersion(version) ?: return listOf(0, 0, 0)
-            return normalized.removePrefix("m").split('.').map { it.toIntOrNull() ?: 0 }
+            return normalized.split('.').map { it.toIntOrNull() ?: 0 }
         }
 
         private fun findApkUrl(assets: JSONArray?): String? {

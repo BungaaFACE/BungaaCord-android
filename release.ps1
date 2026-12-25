@@ -29,20 +29,23 @@ Write-Host "GH_TOKEN Found!"
 
 $gradleFile = Join-Path $PSScriptRoot "app\build.gradle.kts"
 $gradleText = Get-Content $gradleFile -Raw
-if ($gradleText -notmatch 'versionName\s*=\s*"([^"]+)"') {
-    Write-Host "Ошибка: не найден versionName в app\build.gradle.kts" -ForegroundColor Red
+if ($gradleText -notmatch 'appVersionName\s*=\s*"([^"]+)"') {
+    Write-Host "Ошибка: не найден appVersionName в app\build.gradle.kts" -ForegroundColor Red
     exit 1
 }
 $versionName = $matches[1]
-if ($versionName -notmatch '^m\d+\.\d+\.\d+$') {
-    Write-Host "Ошибка: versionName должен быть вида m0.0.1, сейчас: $versionName" -ForegroundColor Red
+if ($versionName -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+    Write-Host "Ошибка: versionName должен быть вида 0.0.1, сейчас: $versionName" -ForegroundColor Red
     exit 1
 }
-if ($gradleText -notmatch 'versionCode\s*=\s*(\d+)') {
-    Write-Host "Ошибка: не найден versionCode в app\build.gradle.kts" -ForegroundColor Red
+$major = [int]$matches[1]
+$minor = [int]$matches[2]
+$patch = [int]$matches[3]
+if ($minor -gt 99 -or $patch -gt 99) {
+    Write-Host "Ошибка: minor и patch в versionName должны быть от 0 до 99, сейчас: $versionName" -ForegroundColor Red
     exit 1
 }
-$versionCode = $matches[1]
+$versionCode = $major * 10000 + $minor * 100 + $patch
 Write-Host "Версия: $versionName (versionCode $versionCode)"
 
 Push-Location $PSScriptRoot
@@ -72,37 +75,35 @@ $headers = @{
     "User-Agent"  = "BungaaCord-Android-Release"
 }
 
+$githubRepo = "BungaaFACE/BungaaCord-android"
+
 $releaseBody = @{
     tag_name = $versionName
     name     = "BungaaCord Android $versionName"
     body     = "Мобильная версия $versionName"
     draft    = $false
     prerelease = $false
-    make_latest = "false"
 } | ConvertTo-Json
 
 try {
-    $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/BungaaFACE/BungaaCord/releases" -Headers $headers -Body $releaseBody -ContentType "application/json"
+    $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$githubRepo/releases" -Headers $headers -Body $releaseBody -ContentType "application/json"
 } catch {
     $status = $_.Exception.Response.StatusCode.value__
     if ($status -eq 422) {
         Write-Host "Релиз $versionName уже существует, загружаю APK в него" -ForegroundColor Yellow
-        $release = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/BungaaFACE/BungaaCord/releases/tags/$versionName" -Headers $headers
+        $release = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$githubRepo/releases/tags/$versionName" -Headers $headers
     } else {
         Write-Host "Ошибка создания релиза: $($_.Exception.Message)" -ForegroundColor Red
         exit 1
     }
 }
 
-# Не перехватывать latest у Electron: десктоп ищет обновление в последнем релизе.
-Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/BungaaFACE/BungaaCord/releases/$($release.id)" -Headers $headers -Body (@{ make_latest = "false" } | ConvertTo-Json) -ContentType "application/json" | Out-Null
-
 $existing = @($release.assets) | Where-Object { $_.name -eq $apkName }
 foreach ($asset in $existing) {
-    Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/BungaaFACE/BungaaCord/releases/assets/$($asset.id)" -Headers $headers | Out-Null
+    Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$githubRepo/releases/assets/$($asset.id)" -Headers $headers | Out-Null
 }
 
-$uploadUrl = "https://uploads.github.com/repos/BungaaFACE/BungaaCord/releases/$($release.id)/assets?name=$apkName"
+$uploadUrl = "https://uploads.github.com/repos/$githubRepo/releases/$($release.id)/assets?name=$apkName"
 $uploadHeaders = @{
     Authorization = "Bearer $GH_TOKEN"
     Accept        = "application/vnd.github+json"
@@ -113,4 +114,4 @@ Invoke-RestMethod -Method Post -Uri $uploadUrl -Headers $uploadHeaders -InFile $
 
 Write-Host ""
 Write-Host "Сборка и публикация завершены успешно!" -ForegroundColor Green
-Write-Host "Релиз: https://github.com/BungaaFACE/BungaaCord/releases/tag/$versionName"
+Write-Host "Релиз: https://github.com/$githubRepo/releases/tag/$versionName"

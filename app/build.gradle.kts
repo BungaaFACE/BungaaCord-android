@@ -8,6 +8,22 @@ if (fcmEnabled) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// Перед релизом поменяйте только эту версию, формат 0.0.1.
+// versionCode считается автоматически: 0.0.1 -> 1, 0.1.0 -> 100, 1.0.0 -> 10000.
+val appVersionName = "0.0.3"
+
+fun versionCodeFromName(versionName: String): Int {
+    val parts = versionName.split('.')
+    require(parts.size == 3) { "versionName должен быть вида 0.0.1, сейчас: $versionName" }
+    val major = parts[0].toInt()
+    val minor = parts[1].toInt()
+    val patch = parts[2].toInt()
+    require(minor in 0..99 && patch in 0..99) {
+        "minor и patch в versionName должны быть от 0 до 99, сейчас: $versionName"
+    }
+    return major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "com.bungaacord.android"
     compileSdk = 34
@@ -16,10 +32,8 @@ android {
         applicationId = "com.bungaacord.android"
         minSdk = 26
         targetSdk = 34
-        // Версия мобильного приложения. Перед релизом поменяйте versionName
-        // (формат m0.0.1) и увеличьте versionCode.
-        versionCode = 2
-        versionName = "m0.0.1"
+        versionName = appVersionName
+        versionCode = versionCodeFromName(appVersionName)
 
         val backendUrl = (findProperty("bungaacord.backendUrl") as String?)
             ?.trim()
